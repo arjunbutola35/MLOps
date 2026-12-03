@@ -1,15 +1,16 @@
+from pathlib import Path
 from fastapi.testclient import TestClient
-from app import app
-
-client = TestClient(app)
+from app import MODEL_PATH, app
 
 
 def test_health():
-    res = client.get("/health")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["status"] == "ok"
-    assert data["model_loaded"] is True
+    assert Path(MODEL_PATH).exists(), f"Missing {MODEL_PATH}; train or commit it before testing."
+    with TestClient(app) as client:
+        res = client.get("/health")
+        assert res.status_code == 200
+        data = res.json()
+        assert data["status"] == "ok"
+        assert data["model_loaded"] is True
 
 
 def test_predict():
@@ -19,8 +20,9 @@ def test_predict():
         "petal_length": 1.4,
         "petal_width": 0.2,
     }
-    res = client.post("/predict", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    assert data["class_id"] in {0, 1, 2}
-    assert data["species"] in {"setosa", "versicolor", "virginica"}
+    with TestClient(app) as client:
+        res = client.post("/predict", json=payload)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["class_id"] in {0, 1, 2}
+        assert data["species"] in {"setosa", "versicolor", "virginica"}
