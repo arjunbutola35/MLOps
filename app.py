@@ -1,5 +1,6 @@
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException,Response
+from prometheus_client import CONTENT_TYPE_LATEST,Counter,generate_latest
 import joblib
 import pandas as pd
 from pydantic import BaseModel
@@ -13,6 +14,11 @@ SPECIES_MAP = {
 MODEL_PATH = Path("model.joblib")
 
 app = FastAPI(title="Iris Prediction Service", version="1.0.0")
+
+PREDICT_COUNT = Counter(
+    "iris_predict_requests_total",
+    "Total number of /predict requests",
+)
 
 model = None
 loaded_run_id = None
@@ -43,6 +49,10 @@ def health():
         "run_id": loaded_run_id,
     }
 
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
 
 @app.post("/predict")
 def predict(features: IrisFeatures):
@@ -60,6 +70,7 @@ def predict(features: IrisFeatures):
         ]
     )
     pred_class = int(model.predict(df)[0])
+    PREDICT_COUNT.inc()
     return {
         "class_id": pred_class,
         "species": SPECIES_MAP.get(pred_class, "unknown"),

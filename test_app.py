@@ -26,3 +26,10 @@ def test_predict():
         data = res.json()
         assert data["class_id"] in {0, 1, 2}
         assert data["species"] in {"setosa", "versicolor", "virginica"}
+
+
+def test_metrics_endpoint():
+    with TestClient(app) as client:
+        response = client.get("/metrics")
+        assert response.status_code == 200
+        assert "iris_predict_requests_total" in response.text
