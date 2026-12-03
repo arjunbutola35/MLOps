@@ -1,8 +1,8 @@
-replicaCount: 1
+replicaCount: 2
 
 image:
   repository: ghcr.io/arjunbutola35/iris-classifier
-  tag: latest
+  tag: ${{ github.sha }}
   pullPolicy: Always
 
 imagePullSecrets: []
