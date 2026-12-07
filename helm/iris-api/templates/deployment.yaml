@@ -24,6 +24,9 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - containerPort: {{ .Values.service.targetPort }}
+          env:
+            - name: MODEL_VERSION
+              value: {{ .Values.modelVersion | quote }}
           readinessProbe:
             httpGet:
               path: /health
