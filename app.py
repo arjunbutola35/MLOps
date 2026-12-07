@@ -1,9 +1,24 @@
+import json
+import logging
+import os
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, HTTPException,Response
-from prometheus_client import CONTENT_TYPE_LATEST,Counter,generate_latest
+
 import joblib
-import pandas as pd
-from pydantic import BaseModel
+import numpy as np
+from fastapi import FastAPI, HTTPException, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from pydantic import BaseModel, Field
+
+MODEL_PATH = os.getenv("MODEL_PATH", "model.joblib")
+MODEL_VERSION = os.getenv("MODEL_VERSION", "unknown")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(message)s",
+)
+logger = logging.getLogger("iris_api")
 
 SPECIES_MAP = {
     0: "setosa",
@@ -11,34 +26,54 @@ SPECIES_MAP = {
     2: "virginica",
 }
 
-MODEL_PATH = Path("model.joblib")
-
-app = FastAPI(title="Iris Prediction Service", version="1.0.0")
-
-PREDICT_COUNT = Counter(
+PREDICT_REQUESTS = Counter(
     "iris_predict_requests_total",
     "Total number of /predict requests",
+    ["status"],
+)
+PREDICT_SPECIES = Counter(
+    "iris_predictions_species_total",
+    "Count of predicted Iris species",
+    ["species", "model_version"],
+)
+PREDICT_LATENCY = Histogram(
+    "iris_predict_duration_seconds",
+    "Inference latency for /predict in seconds",
 )
 
 model = None
-loaded_run_id = None
 
 
 class IrisFeatures(BaseModel):
-    sepal_length: float
-    sepal_width: float
-    petal_length: float
-    petal_width: float
+    sepal_length: float = Field(..., gt=0)
+    sepal_width: float = Field(..., gt=0)
+    petal_length: float = Field(..., gt=0)
+    petal_width: float = Field(..., gt=0)
 
 
-@app.on_event("startup")
-def startup_event():
-    global model, loaded_run_id
-    if not MODEL_PATH.exists():
-        raise RuntimeError("model.joblib not found. Run train.py first.")
-    bundle = joblib.load(MODEL_PATH)
-    model = bundle["model"]
-    loaded_run_id = bundle["run_id"]
+def _extract_estimator(loaded):
+    if isinstance(loaded, dict):
+        for key in ("model", "pipeline", "estimator"):
+            candidate = loaded.get(key)
+            if candidate is not None and hasattr(candidate, "predict"):
+                return candidate
+        return None
+    return loaded if hasattr(loaded, "predict") else None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global model
+    path = Path(MODEL_PATH)
+    if path.exists():
+        loaded = joblib.load(path)
+        model = _extract_estimator(loaded)
+    else:
+        model = None
+    yield
+
+
+app = FastAPI(title="Iris Classifier API", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -46,8 +81,9 @@ def health():
     return {
         "status": "ok",
         "model_loaded": model is not None,
-        "run_id": loaded_run_id,
+        "model_version": MODEL_VERSION,
     }
+
 
 @app.get("/metrics")
 def metrics():
@@ -57,22 +93,50 @@ def metrics():
 @app.post("/predict")
 def predict(features: IrisFeatures):
     if model is None:
+        PREDICT_REQUESTS.labels(status="503").inc()
         raise HTTPException(status_code=503, detail="Model not loaded")
 
-    df = pd.DataFrame(
-        [
-            {
-                "sepal length (cm)": features.sepal_length,
-                "sepal width (cm)": features.sepal_width,
-                "petal length (cm)": features.petal_length,
-                "petal width (cm)": features.petal_width,
-            }
-        ]
-    )
-    pred_class = int(model.predict(df)[0])
-    PREDICT_COUNT.inc()
+    start = time.perf_counter()
+    try:
+        arr = np.array(
+            [[
+                features.sepal_length,
+                features.sepal_width,
+                features.petal_length,
+                features.petal_width,
+            ]],
+            dtype=float,
+        )
+        pred_raw = model.predict(arr)[0]
+        class_id = int(pred_raw)
+        species = SPECIES_MAP.get(class_id, str(class_id))
+    except Exception as exc:
+        PREDICT_REQUESTS.labels(status="500").inc()
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    finally:
+        elapsed = time.perf_counter() - start
+        PREDICT_LATENCY.observe(elapsed)
+
+    PREDICT_REQUESTS.labels(status="200").inc()
+    PREDICT_SPECIES.labels(species=species, model_version=MODEL_VERSION).inc()
+
+    log_entry = {
+        "event": "prediction",
+        "model_version": MODEL_VERSION,
+        "class_id": class_id,
+        "species": species,
+        "latency_ms": round(elapsed * 1000, 3),
+        "features": {
+            "sepal_length": features.sepal_length,
+            "sepal_width": features.sepal_width,
+            "petal_length": features.petal_length,
+            "petal_width": features.petal_width,
+        },
+    }
+    logger.info(json.dumps(log_entry))
+
     return {
-        "class_id": pred_class,
-        "species": SPECIES_MAP.get(pred_class, "unknown"),
-        "run_id": loaded_run_id,
+        "class_id": class_id,
+        "species": species,
+        "model_version": MODEL_VERSION,
     }
