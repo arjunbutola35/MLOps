@@ -1,5 +1,5 @@
 replicaCount: 1
-modelVersion: "v2.0.0"
+modelVersion: "v1.0.0"
 
 image:
   repository: ghcr.io/arjunbutola35/iris-classifier
