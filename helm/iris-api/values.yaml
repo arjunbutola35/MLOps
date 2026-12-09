@@ -1,4 +1,4 @@
-replicaCount: 1
+replicaCount: 2
 modelVersion: "v1.1.0"
 
 image:
