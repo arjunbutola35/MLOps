@@ -10,9 +10,6 @@ on:
       - "requirements-dev.txt"
       - "Dockerfile"
       - ".github/workflows/**"
-    paths-ignore:
-      - "helm/**"
-      - "**.md"
   pull_request:
     branches: ["main"]
     paths:
