@@ -85,23 +85,28 @@ jobs:
 
       - name: Update Helm image tag to commit SHA
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          NEW_IMAGE_TAG: ${{ github.sha }}
         run: |
-          python -c '
+          python - <<'EOF'
+          import os
           from pathlib import Path
           import re
 
+          new_tag = os.environ["NEW_IMAGE_TAG"]
           path = Path("helm/iris-api/values.yaml")
           content = path.read_text()
+
           updated, count = re.subn(
-              r"(^\s*tag:\s*).*$",
-              rf"\g<1>${{{{ github.sha }}}}",
+              r"(^image:\s*\n(?:[ \t]+.*\n)*?[ \t]+tag:\s*)[\"']?[^\s\"'#]+[\"']?",
+              rf"\g<1>{new_tag}",
               content,
               count=1,
               flags=re.MULTILINE,
           )
-          assert count == 1, "Expected exactly one tag line in values.yaml"
+          assert count == 1, "Expected tag under image: in helm/iris-api/values.yaml"
           path.write_text(updated)
-          '
+          EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add helm/iris-api/values.yaml
