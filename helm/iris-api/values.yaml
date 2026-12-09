@@ -3,7 +3,7 @@ modelVersion: "v1.1.0"
 
 image:
   repository: ghcr.io/arjunbutola35/iris-classifier
-  tag: abc_tes
+  tag: 70871c1270053ff999b893193798f7fb691b4506
   pullPolicy: Always
 
 imagePullSecrets: []
