@@ -3,8 +3,28 @@ name: Iris API CI, GHCR Push & Helm Tag Bump
 on:
   push:
     branches: ["main"]
+    paths:
+      - "app.py"
+      - "train.py"
+      - "requirements.txt"
+      - "requirements-dev.txt"
+      - "Dockerfile"
+      - ".github/workflows/**"
+    paths-ignore:
+      - "helm/**"
+      - "**.md"
   pull_request:
     branches: ["main"]
+    paths:
+      - "app.py"
+      - "train.py"
+      - "requirements.txt"
+      - "requirements-dev.txt"
+      - "Dockerfile"
+      - ".github/workflows/**"
+    paths-ignore:
+      - "helm/**"
+      - "**.md"
 
 jobs:
   test-build-and-update:
@@ -16,8 +36,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -76,16 +94,16 @@ jobs:
           content = path.read_text()
           updated, count = re.subn(
               r"(^\s*tag:\s*).*$",
-              r"\g<1>${{ github.sha }}",
+              rf"\g<1>${{{{ github.sha }}}}",
               content,
               count=1,
               flags=re.MULTILINE,
           )
-          assert count == 1, "Expected exactly one tag line under image in values.yaml"
+          assert count == 1, "Expected exactly one tag line in values.yaml"
           path.write_text(updated)
           '
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add helm/iris-api/values.yaml
           if ! git diff --cached --quiet; then
             git commit -m "chore: bump iris-api image tag to ${{ github.sha }} [skip ci]"
