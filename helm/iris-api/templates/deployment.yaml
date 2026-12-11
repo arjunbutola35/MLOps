@@ -31,7 +31,17 @@ spec:
               valueFrom:
                 configMapKeyRef:
                   name: {{ .Release.Name }}-iris-api-config
-                  key: CONFIGMAP_VAR  
+                  key: CONFIGMAP_VAR
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-iris-api-secret
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-iris-api-secret
+                  key: DB_PASSWORD
           readinessProbe:
             httpGet:
               path: /health
