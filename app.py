@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 MODEL_PATH = os.getenv("MODEL_PATH", "model.joblib")
 MODEL_VERSION = os.getenv("MODEL_VERSION", "unknown")
+CONFIGMAP_VAR = os.getenv("CONFIGMAP_VAR", "local configmap")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -64,6 +65,7 @@ def _extract_estimator(loaded):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global model
+    logger.info(f"CONFIGMAP_VAR={CONFIGMAP_VAR}")
     path = Path(MODEL_PATH)
     if path.exists():
         loaded = joblib.load(path)
@@ -123,6 +125,7 @@ def predict(features: IrisFeatures):
     log_entry = {
         "event": "prediction",
         "model_version": MODEL_VERSION,
+        "config_map": CONFIGMAP_VAR,
         "class_id": class_id,
         "species": species,
         "latency_ms": round(elapsed * 1000, 3),

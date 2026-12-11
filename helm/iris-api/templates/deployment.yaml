@@ -27,6 +27,11 @@ spec:
           env:
             - name: MODEL_VERSION
               value: {{ .Values.modelVersion | quote }}
+            - name: CONFIGMAP_VAR
+              valuesFrom:
+                configMapKeyRef:
+                  name: {{ .Release.Name }}-iris-api-config
+                  key: CONFIGMAP_VAR  
           readinessProbe:
             httpGet:
               path: /health

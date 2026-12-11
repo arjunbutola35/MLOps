@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-iris-api-config
+  labels:
+    app: iris-api
+data:
+  CONFIGMAP_VAR: {{ .Values.configmap_var | default "local configmap" | quote }}

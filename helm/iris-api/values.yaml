@@ -1,5 +1,6 @@
 replicaCount: 1
 modelVersion: "v1.1.0"
+configmap_var: "hello from values.yaml"
 
 image:
   repository: ghcr.io/arjunbutola35/iris-classifier
