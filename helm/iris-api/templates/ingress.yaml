@@ -13,6 +13,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ .Release.Name }}-iris-api
+                name: {{ .Release.Name }}-ingress
                 port:
                   number: {{ .Values.service.port }} 

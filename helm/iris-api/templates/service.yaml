@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ .Release.Name }}-iris-api
+  name: {{ .Release.Name }}-svc
   labels:
     app: iris-api
 spec:

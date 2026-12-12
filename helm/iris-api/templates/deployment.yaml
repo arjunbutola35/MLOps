@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Release.Name }}-iris-api
+  name: {{ .Release.Name }}-deploy
   labels:
     app: iris-api
 spec:
@@ -30,17 +30,17 @@ spec:
             - name: CONFIGMAP_VAR
               valueFrom:
                 configMapKeyRef:
-                  name: {{ .Release.Name }}-iris-api-config
+                  name: {{ .Release.Name }}-configmap
                   key: CONFIGMAP_VAR
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Release.Name }}-iris-api-secret
+                  name: {{ .Release.Name }}-secret
                   key: DB_USERNAME
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Release.Name }}-iris-api-secret
+                  name: {{ .Release.Name }}-secret
                   key: DB_PASSWORD
           readinessProbe:
             httpGet:
