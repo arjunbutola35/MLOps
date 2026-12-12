@@ -1,0 +1,12 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name | default "iris-api" }}-pdb
+  namespace: iris-demo
+  labels:
+    app: iris-api
+spec:
+  minAvailable: {{ ((.Values.pdb).minAvailable) | default 1 }}
+  selector:
+    matchLabels:
+      app: iris-api
