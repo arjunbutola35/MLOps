@@ -11,5 +11,5 @@ imagePullSecrets: []
 
 service:
   type: ClusterIP
-  port: 8000
+  port: 81
   targetPort: 8000
