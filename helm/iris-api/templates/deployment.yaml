@@ -5,7 +5,7 @@ metadata:
   labels:
     app: iris-api
 spec:
-  replicas: {{ .Values.replicaCount }}
+  replicas: {{ .Values.replicaCount | default 1 }}
   selector:
     matchLabels:
       app: iris-api
@@ -21,9 +21,16 @@ spec:
       containers:
         - name: iris-api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ .Values.image.pullPolicy | default "IfNotPresent" }}
           ports:
-            - containerPort: {{ .Values.service.targetPort }}
+            - containerPort: {{ .Values.service.targetPort | default 8000 }}
+          resources:
+            requests:
+              cpu: {{ ((.Values.resources).requests).cpu | default "100m" | quote }}
+              memory: {{ ((.Values.resources).requests).memory | default "128Mi" | quote }}
+            limits:
+              cpu: {{ ((.Values.resources).limits).cpu | default "500m" | quote }}
+              memory: {{ ((.Values.resources).limits).memory | default "256Mi" | quote }}
           env:
             - name: MODEL_VERSION
               value: {{ .Values.modelVersion | quote }}
@@ -45,12 +52,12 @@ spec:
           readinessProbe:
             httpGet:
               path: /health
-              port: {{ .Values.service.targetPort }}
+              port: {{ .Values.service.targetPort | default 8000 }}
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /health
-              port: {{ .Values.service.targetPort }}
+              port: {{ .Values.service.targetPort | default 8000 }}
             initialDelaySeconds: 10
             periodSeconds: 15
