@@ -13,6 +13,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ .Release.Name }}-ingress
+                name: {{ .Release.Name }}-svc
                 port:
                   number: {{ .Values.service.port }} 
