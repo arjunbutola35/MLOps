@@ -1,0 +1,18 @@
+schema: '2.0'
+stages:
+  train:
+    cmd: python train.py
+    deps:
+    - path: data/iris.csv
+      hash: md5
+      md5: 6adb28f6d5d0b81fd37ba17870bb8359
+      size: 2795
+    - path: train.py
+      hash: md5
+      md5: 34e04103fdf1777e79cf6b6760693edd
+      size: 1320
+    outs:
+    - path: model.joblib
+      hash: md5
+      md5: e627754316739679505876afa49b13cd
+      size: 62734
