@@ -5,3 +5,5 @@ mlruns/
 .venv/
 .mlruns/
 .pytest_cache/
+helm/iris-api/templates/old_deployment.yaml
+/delivery_data.csv
