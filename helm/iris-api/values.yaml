@@ -4,7 +4,7 @@ configmap_var: "hello from values.yaml"
 
 image:
   repository: ghcr.io/arjunbutola35/iris-classifier
-  tag: 70871c1270053ff999b893193798f7fb691b4506
+  tag: df7e2ec1512a7f01deabcc5d5f42ec9f8b981adb
   pullPolicy: Always
 
 imagePullSecrets: []
