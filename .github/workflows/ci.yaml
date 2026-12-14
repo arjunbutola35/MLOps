@@ -61,6 +61,7 @@ jobs:
           role-to-assume: arn:aws:iam::349726081290:role/github-actions-iris-dvc-role
           aws-region: ap-south-1
           role-session-tags: false
+          #role-session-tags: false
 
       - name: Pull DVC data and reproduce pipeline
         run: |
