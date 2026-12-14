@@ -1,1 +1,124 @@
+name: Iris API CI, GHCR Push & Helm Tag Bump
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - app.py
+      - train.py
+      - data/iris.csv.dvc
+      - dvc.yaml
+      - dvc.lock
+      - requirements.txt
+      - requirements-dev.txt
+      - Dockerfile
+      - .github/workflows/**
+  pull_request:
+    branches:
+      - main
+    paths:
+      - app.py
+      - train.py
+      - data/iris.csv.dvc
+      - dvc.yaml
+      - dvc.lock
+      - requirements.txt
+      - requirements-dev.txt
+      - Dockerfile
+      - .github/workflows/**
+
+jobs:
+  test-build-and-update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "dvc[s3]"
+          if [ -f requirements-dev.txt ]; then
+            pip install -r requirements-dev.txt
+          else
+            pip install pytest httpx
+          fi
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
           role-to-assume: arn:aws:iam::349726081290:role/github-actions-iris-dvc-role
+          aws-region: <BUCKET_REGION>
+
+      - name: Pull DVC data and reproduce pipeline
+        run: |
+          dvc pull
+          dvc repro
+          ls -la model.joblib
+
+      - name: Run unit and API tests
+        run: pytest -v
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push GHCR image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/iris-classifier:latest
+            ghcr.io/${{ github.repository_owner }}/iris-classifier:${{ github.sha }}
+
+      - name: Update Helm image tag to commit SHA
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          NEW_IMAGE_TAG: ${{ github.sha }}
+        run: |
+          python - <<'EOF'
+          import os
+          from pathlib import Path
+          import re
+
+          new_tag = os.environ["NEW_IMAGE_TAG"]
+          path = Path("helm/iris-api/values.yaml")
+          content = path.read_text()
+
+          updated, count = re.subn(
+              r"(^image:\s*\n(?:[ \t]+.*\n)*?[ \t]+tag:\s*)[\"']?[^\s\"'#]+[\"']?",
+              rf"\g<1>{new_tag}",
+              content,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          assert count == 1, "Expected tag under image: in helm/iris-api/values.yaml"
+          path.write_text(updated)
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/iris-api/values.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: bump iris-api image tag to ${{ github.sha }} [skip ci]"
+            git push origin main
+          fi
