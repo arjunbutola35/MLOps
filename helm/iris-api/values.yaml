@@ -1,4 +1,4 @@
-replicaCount: 1
+replicaCount: 3
 modelVersion: "v1.1.0"
 configmap_var: "hello from values.yaml"
 
