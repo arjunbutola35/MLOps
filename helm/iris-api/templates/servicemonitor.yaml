@@ -1,7 +1,7 @@
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
-  name: {{ .Release.Name }}-monitor
+  name: "{{ .Release.Name }}-monitor"
   namespace: monitoring
   labels:
     release: monitoring
@@ -11,8 +11,9 @@ spec:
       app: iris-api
   namespaceSelector:
     matchNames:
-      - {{ .Release.Namespace }}
+      - "{{ .Release.Namespace }}"
   endpoints:
     - port: http
       path: /metrics
       interval: 15s
+
