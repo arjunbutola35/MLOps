@@ -13,7 +13,6 @@ spec:
     matchNames:
       - "{{ .Release.Namespace }}"
   endpoints:
-    - port: http
+    - targetPort: 8000
       path: /metrics
       interval: 15s
-
